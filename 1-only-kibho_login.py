@@ -34,6 +34,15 @@ def save_accounts():
         for row in accounts:
             writer.writerow(row)
 
+def save_kgin_only():
+    kgin_file = "kgin-only.csv"
+    with open(kgin_file, "w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(["kgin"])  # Header
+        for row in accounts:
+            if row.get("kgin", "").strip():  # Only write non-empty KGIN values
+                writer.writerow([row["kgin"]])
+
 # For each account, open a new tab, switch to it, and login
 for index, creds in enumerate(accounts):
     driver.execute_script("window.open('');")
@@ -87,6 +96,7 @@ for index, creds in enumerate(accounts):
 
         # Save updated status to CSV after each account login attempt
         save_accounts()
+        save_kgin_only()
 
     except Exception as e:
         print(f"❌ Exception for {creds['username']}: {str(e)}")
@@ -99,6 +109,7 @@ for index, creds in enumerate(accounts):
 
         # Save account status even on exception
         save_accounts()
+        save_kgin_only()
 
 # Keeps browser and all tabs open for manual interaction
 print("\n✅ All login attempts done. Browser remains open.")
