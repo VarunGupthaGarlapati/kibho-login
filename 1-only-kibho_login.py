@@ -7,13 +7,15 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
 # Load accounts from CSV
+csv_file = "2963-acc-Google Passwords.csv"
 accounts = []
-with open("2963-acc-Google Passwords.csv", "r") as file:
+with open(csv_file, "r", newline="", encoding="utf-8") as file:
     reader = csv.DictReader(file)
     for row in reader:
         accounts.append({
             "username": row["username"],
-            "password": row["password"]
+            "password": row["password"],
+            "kgin": row.get("kgin", "")
         })
 
 # Setup Chrome options
@@ -23,6 +25,14 @@ options.add_argument("--disable-popup-blocking")
 
 # Launch browser once
 driver = webdriver.Chrome(options=options)
+
+def save_accounts():
+    with open(csv_file, "w", newline="", encoding="utf-8") as file:
+        fieldnames = ["username", "password", "kgin"]
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in accounts:
+            writer.writerow(row)
 
 # For each account, open a new tab, switch to it, and login
 for index, creds in enumerate(accounts):
@@ -56,9 +66,27 @@ for index, creds in enumerate(accounts):
                 time.sleep(0.3)
             except:
                 pass
+
+            # Scrape KGIN from dashboard element after login
+            try:
+                account_elem = WebDriverWait(driver, 5).until(
+                    EC.presence_of_element_located((By.ID, "lbAccountNumber"))
+                )
+                account_text = account_elem.text.strip()
+                if "KGIN:" in account_text:
+                    creds["kgin"] = account_text.split("KGIN:", 1)[1].strip()
+                else:
+                    creds["kgin"] = account_text.strip()
+                print(f"📌 Captured KGIN for {creds['username']}: {creds['kgin']}")
+            except Exception:
+                creds["kgin"] = ""
+                print(f"⚠️ KGIN not found for {creds['username']}")
         else:
             message = driver.find_element(By.ID, "lbMessage").text.strip()
             print(f"⚠️ Login failed for {creds['username']}: {message}")
+
+        # Save updated status to CSV after each account login attempt
+        save_accounts()
 
     except Exception as e:
         print(f"❌ Exception for {creds['username']}: {str(e)}")
@@ -68,6 +96,9 @@ for index, creds in enumerate(accounts):
                 print("📂 Saved page source for inspection.")
         except:
             pass
+
+        # Save account status even on exception
+        save_accounts()
 
 # Keeps browser and all tabs open for manual interaction
 print("\n✅ All login attempts done. Browser remains open.")
